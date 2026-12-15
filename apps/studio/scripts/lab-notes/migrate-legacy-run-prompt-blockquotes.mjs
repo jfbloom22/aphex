@@ -9,8 +9,9 @@
  */
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
+import { labNotesBase, mcpCall } from './mcp-call.mjs';
 
-const base = (process.env.LAB_NOTES_BASE ?? 'https://www.workplacelabs.io').replace(/\/$/, '');
+const base = labNotesBase('https://www.workplacelabs.io');
 const dataRoot = process.env.LAB_NOTES_DATA_DIR ?? '/tmp/lab-notes-prod-import';
 const args = process.argv.slice(2);
 const dryRun = args.includes('--dry-run');
@@ -53,32 +54,7 @@ function migrateContent(content) {
 	return { content: next, changed };
 }
 
-async function mcp(apiKey, name, args) {
-	const response = await fetch(`${base}/mcp`, {
-		method: 'POST',
-		headers: {
-			'x-api-key': apiKey,
-			accept: 'application/json, text/event-stream',
-			'content-type': 'application/json'
-		},
-		body: JSON.stringify({
-			jsonrpc: '2.0',
-			id: name,
-			method: 'tools/call',
-			params: { name, arguments: args }
-		})
-	});
-	if (response.status !== 200) throw new Error(`${name} HTTP ${response.status}`);
-	const text = await response.text();
-	const line = text.split('\n').find((l) => l.startsWith('data: '));
-	const payload = JSON.parse(line.slice(6));
-	if (payload.error) throw new Error(JSON.stringify(payload.error));
-	const inner = JSON.parse(payload.result.content[0].text);
-	if (payload.result.isError || inner.success === false) {
-		throw new Error(inner.error ?? JSON.stringify(inner));
-	}
-	return inner.data ?? inner;
-}
+const mcp = (apiKey, name, args) => mcpCall(base, apiKey, name, args);
 
 async function main() {
 	const keyFile = path.join(dataRoot, 'mcp-api-key.txt');

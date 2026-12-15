@@ -19,12 +19,13 @@ import {
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { signInEmail } from './oauth-token.mjs';
+import { labNotesBase, mcpCall } from './mcp-call.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const studioRoot = path.join(__dirname, '../..');
 const dataRoot =
 	process.env.LAB_NOTES_DATA_DIR ?? path.join(studioRoot, '.aphex/lab-notes-eval');
-const liveBase = process.env.LAB_NOTES_BASE ?? 'http://127.0.0.1:5192';
+const liveBase = labNotesBase();
 const restorePort = Number(process.env.LAB_NOTES_RESTORE_PORT ?? 5195);
 const restoreBase = `http://127.0.0.1:${restorePort}`;
 const publishedSlug =
@@ -42,29 +43,11 @@ async function readMcpKey() {
 }
 
 async function mcp(apiKey, name, args, base = liveBase) {
-	const response = await fetch(`${base}/mcp`, {
-		method: 'POST',
-		headers: {
-			'x-api-key': apiKey,
-			accept: 'application/json, text/event-stream',
-			'content-type': 'application/json'
-		},
-		body: JSON.stringify({
-			jsonrpc: '2.0',
-			id: `${name}-${Date.now()}`,
-			method: 'tools/call',
-			params: { name, arguments: args }
-		})
-	});
-	assert.equal(response.status, 200, `${name} HTTP`);
-	const text = await response.text();
-	const line = text.split('\n').find((l) => l.startsWith('data: '));
-	const payload = JSON.parse(line.slice(6));
-	const inner = JSON.parse(payload.result.content[0].text);
-	if (payload.result.isError || inner.success === false) {
-		throw new Error(inner.error ?? `${name} failed`);
+	try {
+		return await mcpCall(base, apiKey, name, args, { id: `${name}-${Date.now()}` });
+	} catch (err) {
+		assert.fail(err instanceof Error ? err.message : String(err));
 	}
-	return inner.data ?? inner;
 }
 
 function sqliteBackupOnline(sourcePath, destPath) {

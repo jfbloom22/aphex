@@ -16,37 +16,15 @@ import {
 	readDocRevision,
 	readImportSource
 } from './ghost-import-utils.mjs';
+import { labNotesBase, mcpCall } from './mcp-call.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const studioRoot = path.join(__dirname, '../..');
-const base = process.env.LAB_NOTES_BASE ?? 'http://127.0.0.1:5192';
+const base = labNotesBase();
 const dataRoot = process.env.LAB_NOTES_DATA_DIR ?? path.join(studioRoot, '.aphex/lab-notes-eval');
 const defaultExport = path.join(dataRoot, 'ghost-content-export.json');
 
-async function mcp(apiKey, name, args) {
-	const response = await fetch(`${base}/mcp`, {
-		method: 'POST',
-		headers: {
-			'x-api-key': apiKey,
-			accept: 'application/json, text/event-stream',
-			'content-type': 'application/json'
-		},
-		body: JSON.stringify({
-			jsonrpc: '2.0',
-			id: name,
-			method: 'tools/call',
-			params: { name, arguments: args }
-		})
-	});
-	if (response.status !== 200) throw new Error(`${name} HTTP ${response.status}`);
-	const text = await response.text();
-	const line = text.split('\n').find((l) => l.startsWith('data: '));
-	const payload = JSON.parse(line.slice(6));
-	if (payload.error) throw new Error(JSON.stringify(payload.error));
-	const inner = JSON.parse(payload.result.content[0].text);
-	if (payload.result.isError || inner.success === false) throw new Error(inner.error ?? 'tool error');
-	return inner.data ?? inner;
-}
+const mcp = (apiKey, name, args) => mcpCall(base, apiKey, name, args);
 
 async function findCoverFile(mediaRoot, slug) {
 	if (!mediaRoot) return null;
