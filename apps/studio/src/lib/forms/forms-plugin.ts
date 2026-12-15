@@ -110,7 +110,7 @@ export const formsPlugin = definePlugin({
 				const { formId, submissionId } = formSubmitted.parse(event.payload);
 				const form = getForm(formId);
 
-				// Nothing to route to, or email isn't configured (no RESEND_API_KEY in prod). Skip
+				// Nothing to route to, or email isn't configured (no SMTP or Resend in prod). Skip
 				// quietly — returning acks the delivery; throwing would pointlessly retry a form that
 				// will never have a recipient or an app that will never have a mailer.
 				if (!form?.notifyEmail || !emailAdapter) {

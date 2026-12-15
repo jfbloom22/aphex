@@ -1,6 +1,5 @@
 import { connect } from 'node:net';
 import { createMailpitAdapter } from '@aphexcms/nodemailer-adapter';
-import { createResendAdapter } from '@aphexcms/resend-adapter';
 import { env } from '$env/dynamic/private';
 import { dev, building } from '$app/environment';
 import { cmsLogger } from '@aphexcms/cms-core';
@@ -9,20 +8,14 @@ import { passwordReset } from './templates/password-reset';
 import { emailVerification } from './templates/email-verification';
 import { invitation } from './templates/invitation';
 import { twoFactorOtp } from './templates/two-factor-otp';
+import { createProductionEmailAdapter, describeProductionEmail } from './production-email';
 
 // During SvelteKit's build/analyze pass we don't need a real adapter — use
-// the Mailpit one as a no-op stub (it lazy-connects on send) so the build
-// doesn't require RESEND_API_KEY. At runtime, dev → Mailpit, prod → Resend.
-// In production, no RESEND_API_KEY means no email adapter — not a crash.
-// createResendAdapter throws on an empty key, which would take the whole app
-// down at module eval over an optional feature (the CMS already treats a null
-// adapter as "email not configured" and logs when a send is skipped).
-export const email =
-	dev || building
-		? createMailpitAdapter()
-		: env.RESEND_API_KEY
-			? createResendAdapter({ apiKey: env.RESEND_API_KEY })
-			: null;
+// the Mailpit one as a no-op stub (it lazy-connects on send). At runtime,
+// dev → Mailpit. Production prefers a complete SMTP config (Mailgun), then
+// Resend, then no adapter. A missing key must not construct a live client.
+const productionEmail = describeProductionEmail(env);
+export const email = dev || building ? createMailpitAdapter() : createProductionEmailAdapter(env);
 
 /**
  * Is anything listening on Mailpit's SMTP port? The adapter connects lazily, so
@@ -60,7 +53,14 @@ if (!building) {
 	} else if (!email) {
 		cmsLogger.warn(
 			'[Email]',
-			'RESEND_API_KEY not set — email is disabled. Password resets and invitations will not send.'
+			productionEmail.adapterName === null && productionEmail.reason === 'smtp-incomplete'
+				? 'SMTP is only partly set — email is disabled. Set SMTP_HOST, SMTP_USER, and SMTP_PASSWORD together (SMTP_PORT defaults to 465).'
+				: 'Email is disabled. Set SMTP_HOST, SMTP_USER, and SMTP_PASSWORD for Mailgun, or RESEND_API_KEY. Password resets and invitations will not send.'
+		);
+	} else if (email.name === 'nodemailer' && productionEmail.adapterName === 'nodemailer') {
+		cmsLogger.info(
+			'[Email]',
+			`Using SMTP adapter (production) ${productionEmail.host}:${productionEmail.port}`
 		);
 	} else {
 		cmsLogger.info('[Email]', 'Using Resend adapter (production)');
