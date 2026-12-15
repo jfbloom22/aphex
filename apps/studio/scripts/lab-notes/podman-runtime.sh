@@ -54,7 +54,14 @@ stage_bundle() {
 
 build_image() {
 	stage_bundle
-	podman build -f Dockerfile.lab-notes-studio -t "$IMAGE" .
+	# VPS images must be linux/amd64. On Apple Silicon, set LAB_NOTES_PLATFORM=linux/amd64
+	# (or run a second podman build with --platform after staging).
+	local platform="${LAB_NOTES_PLATFORM:-}"
+	if [[ -n "$platform" ]]; then
+		podman build --platform "$platform" -f Dockerfile.lab-notes-studio -t "$IMAGE" .
+	else
+		podman build -f Dockerfile.lab-notes-studio -t "$IMAGE" .
+	fi
 }
 
 ensure_image() {

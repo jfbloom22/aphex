@@ -3,7 +3,7 @@ import { createMailpitAdapter } from '@aphexcms/nodemailer-adapter';
 import { env } from '$env/dynamic/private';
 import { dev, building } from '$app/environment';
 import { cmsLogger } from '@aphexcms/cms-core';
-import { EMAIL_FROM } from '$lib/email-sender';
+import { resolveOutboundFrom } from '$lib/outbound-from';
 import { passwordReset } from './templates/password-reset';
 import { emailVerification } from './templates/email-verification';
 import { invitation } from './templates/invitation';
@@ -37,6 +37,24 @@ function probeMailpit(): Promise<boolean> {
 	});
 }
 
+/** Production cmsLogger level is warn; use stderr for operator-visible mail readiness. */
+function logProductionEmailStartup(): void {
+	if (building || dev) return;
+	if (!email) {
+		const detail =
+			productionEmail.adapterName === null && productionEmail.reason === 'smtp-incomplete'
+				? 'SMTP is only partly set — email is disabled. Set SMTP_HOST, SMTP_USER, and SMTP_PASSWORD together (SMTP_PORT defaults to 465).'
+				: 'Email is disabled. Set SMTP_HOST, SMTP_USER, and SMTP_PASSWORD for Mailgun, or RESEND_API_KEY. Password resets and invitations will not send.';
+		console.warn(`[Email] ${detail}`);
+		return;
+	}
+	if (email.name === 'nodemailer' && productionEmail.adapterName === 'nodemailer') {
+		console.warn(`[Email] Production SMTP ready (${productionEmail.host}:${productionEmail.port})`);
+		return;
+	}
+	console.warn('[Email] Production Resend adapter active');
+}
+
 if (!building) {
 	if (dev) {
 		void probeMailpit().then((up) => {
@@ -50,27 +68,15 @@ if (!building) {
 				);
 			}
 		});
-	} else if (!email) {
-		cmsLogger.warn(
-			'[Email]',
-			productionEmail.adapterName === null && productionEmail.reason === 'smtp-incomplete'
-				? 'SMTP is only partly set — email is disabled. Set SMTP_HOST, SMTP_USER, and SMTP_PASSWORD together (SMTP_PORT defaults to 465).'
-				: 'Email is disabled. Set SMTP_HOST, SMTP_USER, and SMTP_PASSWORD for Mailgun, or RESEND_API_KEY. Password resets and invitations will not send.'
-		);
-	} else if (email.name === 'nodemailer' && productionEmail.adapterName === 'nodemailer') {
-		cmsLogger.info(
-			'[Email]',
-			`Using SMTP adapter (production) ${productionEmail.host}:${productionEmail.port}`
-		);
 	} else {
-		cmsLogger.info('[Email]', 'Using Resend adapter (production)');
+		logProductionEmailStartup();
 	}
 }
 
 export const emailConfig = {
 	// Server-only, so it can read the environment directly (SvelteKit does NOT put `.env` into
 	// `process.env` — use `$env/dynamic/private`). Falls back to the shared `EMAIL_FROM` default.
-	from: env.APHEX_EMAIL_FROM || EMAIL_FROM,
+	from: resolveOutboundFrom(env.APHEX_EMAIL_FROM),
 	passwordReset,
 	emailVerification,
 	invitation,

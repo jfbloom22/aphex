@@ -9,7 +9,7 @@
 // `c.var.aphexCMS`), so it's fine in the shared plugins registry.
 import { definePlugin } from '@aphexcms/cms-core';
 import { Inbox } from '@lucide/svelte';
-import { EMAIL_FROM } from '$lib/email-sender';
+import { resolveOutboundFrom } from '$lib/outbound-from';
 import { getForm } from './contact-form';
 import { submitForm } from './submit';
 import { formSubmitted } from './events';
@@ -141,7 +141,7 @@ export const formsPlugin = definePlugin({
 				// (a rare duplicate email beats a dropped one); a stricter consumer would dedupe on
 				// `event.id`. Throwing on a transient send error is deliberate — it earns a retry.
 				const result = await emailAdapter.send({
-					from: EMAIL_FROM,
+					from: resolveOutboundFrom(),
 					to: form.notifyEmail,
 					subject: `New "${form.title}" submission`,
 					text: `You have a new submission.\n\n${lines.join('\n')}\n\nSubmission id: ${submissionId}`
