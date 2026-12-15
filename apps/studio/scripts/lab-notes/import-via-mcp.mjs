@@ -16,6 +16,7 @@ import {
 	readDocRevision,
 	readImportSource
 } from './ghost-import-utils.mjs';
+import { blogPostAuthorFields } from './authors.mjs';
 import { labNotesBase, mcpCall } from './mcp-call.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -244,12 +245,7 @@ async function buildPostData(apiKey, mediaRoot, tagIds, authorIds, post, existin
 		slug: post.slug,
 		excerpt: post.custom_excerpt ?? post.excerpt ?? '',
 		postDate: ghostPostDateOnly(publishedAt),
-		author: { _type: 'reference', _ref: authorId },
-		...(coAuthorIds.length
-			? {
-					coAuthors: coAuthorIds.map((id) => ({ _type: 'reference', _ref: id }))
-				}
-			: {}),
+		...blogPostAuthorFields(authorId, coAuthorIds),
 		tags: tagRefs,
 		content,
 		importSource: {

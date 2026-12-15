@@ -8,14 +8,12 @@
  */
 import { readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 
-import { resolveLabNotesAuthorRefs } from './authors.mjs';
+import { blogPostAuthorFields, resolveLabNotesAuthorRefs } from './authors.mjs';
 import { ghostHtmlToPortableText } from './html-to-content.mjs';
 import { labNotesBase, mcpCall } from './mcp-call.mjs';
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const base = labNotesBase('https://www.workplacelabs.io');
 
 const mcp = (apiKey, name, args) => mcpCall(base, apiKey, name, args);
@@ -124,10 +122,7 @@ async function main() {
 		slug: meta.slug,
 		excerpt: meta.excerpt ?? '',
 		postDate,
-		author: { _type: 'reference', _ref: authorId },
-		...(coAuthorIds.length
-			? { coAuthors: coAuthorIds.map((id) => ({ _type: 'reference', _ref: id })) }
-			: {}),
+		...blogPostAuthorFields(authorId, coAuthorIds),
 		tags: tagRefs,
 		content,
 		coverImage,

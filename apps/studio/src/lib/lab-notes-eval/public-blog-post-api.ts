@@ -206,7 +206,7 @@ export function buildPublicBlogPostListItem(
 const REQUIRED_TAG = 'lab-notes';
 const EXCLUDED_TAG = 'people-first';
 
-/** Same scope as Ghost import + Svelte archive (lab-notes tag, not people-first). */
+/** Same scope as `postInLabNotesPublicArchive` in `scripts/lab-notes/lab-notes-archive-scope.mjs`. */
 export function postInLabNotesPublicArchive(
 	post: BlogPost,
 	tagMap: Record<string, TagInfo>

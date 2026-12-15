@@ -49,6 +49,7 @@
 		"lab-notes:start": "HOST=127.0.0.1 PORT=5192 ORIGIN=http://127.0.0.1:5192 node build/index.js",
 		"lab-notes:verify": "node scripts/lab-notes/verify-local.mjs",
 		"lab-notes:test-converter": "node --test scripts/lab-notes/html-to-content.test.mjs",
+		"lab-notes:test-archive-scope": "node --test scripts/lab-notes/lab-notes-archive-scope.test.mjs",
 		"lab-notes:smoke-mcp": "node scripts/lab-notes/mcp-smoke.mjs"
 	},
 	"dependencies": {
