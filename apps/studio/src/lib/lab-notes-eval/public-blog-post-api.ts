@@ -173,6 +173,7 @@ export type PublicBlogPostListItem = {
 	postDate?: string;
 	sourcePublishedAt: string | null;
 	author: PublicAuthorListItem | null;
+	coAuthors: PublicAuthorListItem[];
 	readingTimeMinutes: number;
 	updatedAt: string;
 };
@@ -181,6 +182,7 @@ export function buildPublicBlogPostListItem(
 	post: BlogPost,
 	tags: TagInfo[],
 	author: AuthorInfo | null,
+	coAuthors: AuthorInfo[],
 	mediaOrigin: string
 ): PublicBlogPostListItem {
 	const item: PublicBlogPostListItem = {
@@ -192,6 +194,9 @@ export function buildPublicBlogPostListItem(
 		postDate: post.postDate,
 		sourcePublishedAt: post.importSource?.sourcePublishedAt ?? null,
 		author: toPublicAuthorListItem(author),
+		coAuthors: coAuthors
+			.map((entry) => toPublicAuthorListItem(entry))
+			.filter((entry): entry is PublicAuthorListItem => entry !== null),
 		readingTimeMinutes: readingTimeMinutes(post.content),
 		updatedAt: formatMetaDateIso(post._meta?.updatedAt)
 	};

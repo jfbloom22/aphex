@@ -11,12 +11,12 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 
+import { resolveLabNotesAuthorRefs } from './authors.mjs';
 import { ghostHtmlToPortableText } from './html-to-content.mjs';
 import { labNotesBase, mcpCall } from './mcp-call.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const base = labNotesBase('https://www.workplacelabs.io');
-const DEFAULT_AUTHOR_SLUG = 'jonathan';
 
 const mcp = (apiKey, name, args) => mcpCall(base, apiKey, name, args);
 
@@ -40,19 +40,6 @@ async function ensureTag(apiKey, tagIds, slug, title) {
 	const newId = created.document?.id ?? created.id;
 	tagIds.set(slug, newId);
 	return newId;
-}
-
-async function resolveAuthorId(apiKey, authorIds) {
-	if (authorIds.has(DEFAULT_AUTHOR_SLUG)) return authorIds.get(DEFAULT_AUTHOR_SLUG);
-	const found = await mcp(apiKey, 'query_documents', {
-		collection: 'author',
-		where: { slug: { equals: DEFAULT_AUTHOR_SLUG } },
-		limit: 1
-	});
-	const id = found.docs?.[0]?.id;
-	if (!id) throw new Error(`author slug ${DEFAULT_AUTHOR_SLUG} not found in Aphex`);
-	authorIds.set(DEFAULT_AUTHOR_SLUG, id);
-	return id;
 }
 
 async function uploadCoverFile(apiKey, coverPath, alt) {
@@ -119,7 +106,10 @@ async function main() {
 		_type: 'reference',
 		_ref: tagIds.get(slug)
 	}));
-	const authorId = await resolveAuthorId(apiKey, authorIds);
+	const { primaryId: authorId, coAuthorIds } = await resolveLabNotesAuthorRefs(mcp, apiKey, authorIds, {
+		authorSlug: meta.authorSlug,
+		coAuthorSlugs: meta.coAuthorSlugs
+	});
 	const coverImage = await uploadCoverFile(apiKey, coverPath, meta.feature_image_alt ?? '');
 
 	const postDate = meta.postDate;
@@ -135,6 +125,9 @@ async function main() {
 		excerpt: meta.excerpt ?? '',
 		postDate,
 		author: { _type: 'reference', _ref: authorId },
+		...(coAuthorIds.length
+			? { coAuthors: coAuthorIds.map((id) => ({ _type: 'reference', _ref: id })) }
+			: {}),
 		tags: tagRefs,
 		content,
 		coverImage,

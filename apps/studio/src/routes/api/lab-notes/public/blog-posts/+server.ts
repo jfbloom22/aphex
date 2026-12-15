@@ -33,14 +33,18 @@ export const GET: RequestHandler = async ({ locals, url, setHeaders }) => {
 	await assetService.injectAssetUrls(orgId, ...posts);
 
 	const mediaOrigin = url.origin;
-	const items = posts.map((post) =>
-		buildPublicBlogPostListItem(
+	const items = posts.map((post) => {
+		const coAuthors = (post.coAuthors ?? [])
+			.map((ref) => authorMap[ref._ref])
+			.filter((entry): entry is NonNullable<typeof entry> => Boolean(entry));
+		return buildPublicBlogPostListItem(
 			post,
 			postTags(post.tags, tagMap),
 			postAuthor(post.author, authorMap),
+			coAuthors,
 			mediaOrigin
-		)
-	);
+		);
+	});
 
 	return json({ success: true, data: items });
 };

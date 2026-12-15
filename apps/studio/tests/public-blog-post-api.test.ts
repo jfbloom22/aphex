@@ -80,8 +80,15 @@ describe('buildPublicBlogPostPayload', () => {
 
 describe('buildPublicBlogPostListItem', () => {
 	it('includes list byline fields', () => {
-		const item = buildPublicBlogPostListItem(basePost, [], author, 'https://cms.example');
+		const item = buildPublicBlogPostListItem(
+			basePost,
+			[],
+			author,
+			[{ id: 'author-2', name: 'Alex Author', slug: 'alex' }],
+			'https://cms.example'
+		);
 		expect(item.author).toEqual({ name: 'Jane Doe', slug: 'jane-doe', role: 'Writer' });
+		expect(item.coAuthors).toEqual([{ name: 'Alex Author', slug: 'alex' }]);
 		expect(item.readingTimeMinutes).toBeGreaterThanOrEqual(1);
 		expect(item.updatedAt).toBe('2024-06-15T08:30:00.000Z');
 	});
